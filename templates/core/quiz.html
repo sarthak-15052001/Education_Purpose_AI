@@ -1,0 +1,179 @@
+{% extends "core/base.html" %}
+
+{% block title %}Quiz{% endblock %}
+
+{% block content %}
+
+<!-- Header -->
+<div class="container-fluid bg-primary py-5 mb-5 page-header">
+    <div class="container py-5">
+        <div class="row justify-content-center">
+            <div class="col-lg-10 text-center">
+                <h1 class="display-3 text-white animated slideInDown">Quiz</h1>
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb justify-content-center">
+                        <li class="breadcrumb-item"><a class="text-white" href="#">Home</a></li>
+                        <li class="breadcrumb-item"><a class="text-white" href="#">Pages</a></li>
+                        <li class="breadcrumb-item text-white active" aria-current="page">MCQ Quiz</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MCQ Creator Form -->
+<div class="container my-5">
+    <div class="card shadow-lg border-0 rounded-4 p-4 mx-auto" style="max-width: 700px;">
+        <h3 class="text-center mb-4 fw-bold text-primary">Quiz</h3>
+
+        <form id="mcqForm" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Upload a PDF or Text File</label>
+                <input type="file" class="form-control" name="file" accept=".pdf,.txt">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">No. of MCQs</label>
+                <input type="number" name="num_mcqs" class="form-control" value="3" min="1" max="50">
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label fw-semibold">Insert Subject</label>
+                <input type="text" name="subject" class="form-control" placeholder="Enter subject (e.g. Machine Learning)">
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label fw-semibold">Complexity Level</label>
+                <select name="complexity" class="form-select">
+                    <option value="Simple">Simple</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                </select>
+            </div>
+
+            <div class="text-center">
+                <button type="submit" class="btn btn-primary px-5 py-2 rounded-pill fw-semibold">
+                    Create MCQs
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Result Display -->
+    <div id="result" class="mt-5">
+        <h4 class="text-center mb-3 fw-bold text-primary">Generated MCQs</h4>
+        <div id="mcq-output" class="p-4 border rounded bg-light shadow-sm"></div>
+
+        <h4 class="mt-5 text-center fw-bold text-success">Review & Analysis</h4>
+        <div id="review-output" class="review-box mx-auto mt-3 p-4 border rounded-4 shadow-sm bg-white" style="max-width: 800px;"></div>
+    </div>
+</div>
+
+<!-- Custom Styling -->
+<style>
+    #mcq-output ol {
+        padding-left: 1.2rem;
+    }
+
+    #mcq-output li {
+        background: #ffffff;
+        border-left: 5px solid #007bff;
+        padding: 15px 20px;
+        border-radius: 10px;
+        margin-bottom: 15px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    #mcq-output em {
+        color: #28a745;
+        font-weight: 500;
+    }
+
+    .review-box {
+        font-family: "Poppins", sans-serif;
+        font-size: 15px;
+        line-height: 1.7;
+        background-color: #fff;
+    }
+
+    .review-box h5, .review-box strong {
+        color: #0d6efd;
+    }
+
+    .review-box pre {
+        background-color: #212529;
+        color: #f8f9fa;
+        padding: 15px;
+        border-radius: 8px;
+        overflow-x: auto;
+    }
+
+    .review-box hr {
+        border: none;
+        height: 1px;
+        background-color: #dee2e6;
+        margin: 20px 0;
+    }
+</style>
+
+<!-- AJAX Script -->
+<script>
+document.getElementById("mcqForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const form = e.target;
+    const formData = new FormData(form);
+
+    const resultDiv = document.getElementById("mcq-output");
+    const reviewDiv = document.getElementById("review-output");
+
+    resultDiv.innerHTML = "<p class='text-center text-primary fw-semibold'>Generating MCQs... Please wait ⏳</p>";
+    reviewDiv.innerHTML = "";
+
+    try {
+        const response = await fetch("{% url 'core:generate_mcq' %}", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (data.error) {
+            resultDiv.innerHTML = `<div class='text-danger text-center'>❌ ${data.error}</div>`;
+            return;
+        }
+
+        // Display MCQs
+        if (data.quiz) {
+            let html = "<ol>";
+            for (let key in data.quiz) {
+                const q = data.quiz[key];
+                html += `
+                    <li>
+                        <strong>${q.mcq}</strong><br><br>
+                        ${Object.entries(q.options).map(([opt, val]) => `${opt}) ${val}<br>`).join("")}
+                        <br><em>✅ Correct Answer:</em> <strong>${q.correct.toUpperCase()}</strong>
+                    </li>`;
+            }
+            html += "</ol>";
+            resultDiv.innerHTML = html;
+        }
+
+        // Display Review (formatted)
+        if (data.review) {
+            reviewDiv.innerHTML = `
+                <div class="fw-semibold text-secondary mb-2">${data.review.replace(/\n/g, "<br>")}</div>
+            `;
+        } else {
+            reviewDiv.innerHTML = "<p class='text-center text-muted'>No review available.</p>";
+        }
+
+    } catch (err) {
+        resultDiv.innerHTML = `<div class='text-danger text-center'>Error: ${err.message}</div>`;
+    }
+});
+</script>
+
+{% endblock %}
